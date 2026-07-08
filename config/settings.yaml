@@ -12,6 +12,7 @@ mediapipe:
 
 render:
   show_debug: true
+  show_profile: false     # set true to start with profiler panel on (or press 'p' in-app)
   target_fps: 60
   glow_strength: 0.85
   hud: true

@@ -124,13 +124,34 @@ def main():
     last_active = active_power
     effects[active_power].on_enter()
 
+    # ---- Live profiler ----
+    # Toggle with 'p'. Timings are smoothed with EMA (alpha=0.1) so values
+    # settle after ~10 frames rather than spiking on every measurement.
+    show_profile = bool(render_cfg.get("show_profile", False))
+    _ALPHA = 0.1  # EMA smoothing factor
+    prof = {
+        "capture":   0.0,
+        "mediapipe": 0.0,
+        "gesture":   0.0,
+        "effects":   0.0,
+        "pipeline":  0.0,
+        "display":   0.0,
+        "recording": 0.0,
+    }
+    _prof_log_last = time.perf_counter()
+    _prof_log_interval = 1.0  # seconds between console log lines
+
     try:
         while True:
+            # ---- Stage: Webcam capture ----
+            _t0 = time.perf_counter()
             ok, frame = cap.read()
             if not ok:
                 break
             if cam_cfg.get("mirror", True):
                 frame = cv2.flip(frame, 1)
+            if show_profile:
+                prof["capture"] = prof["capture"] * (1 - _ALPHA) + (time.perf_counter() - _t0) * 1000 * _ALPHA
 
             now = time.perf_counter()
             real_dt = now - last
@@ -139,9 +160,18 @@ def main():
             fps = fps * 0.9 + (1.0 / max(real_dt, 1e-6)) * 0.1
             t = now
 
+            # ---- Stage: MediaPipe hand tracking ----
+            _t0 = time.perf_counter()
             hands = tracker.process(frame)
+            if show_profile:
+                prof["mediapipe"] = prof["mediapipe"] * (1 - _ALPHA) + (time.perf_counter() - _t0) * 1000 * _ALPHA
+
+            # ---- Stage: Gesture recognition ----
+            _t0 = time.perf_counter()
             gesture = gestures.classify(hands)
             active_power = choose_auto_power(gesture.stable_name, len(hands)) if auto_mode else power_names[current_idx]
+            if show_profile:
+                prof["gesture"] = prof["gesture"] * (1 - _ALPHA) + (time.perf_counter() - _t0) * 1000 * _ALPHA
 
             # Trigger lifecycle callbacks on transitions
             if active_power != last_active:
@@ -213,11 +243,16 @@ def main():
             # Update camera shake
             pipeline.update(dt)
 
+            # ---- Stage: Effect updates ----
+            _t0 = time.perf_counter()
             for name, effect in effects.items():
                 # Update all effects, but render active plus fading effects.
                 effect.update(dt, hands, gesture)
+            if show_profile:
+                prof["effects"] = prof["effects"] * (1 - _ALPHA) + (time.perf_counter() - _t0) * 1000 * _ALPHA
 
-            # Route through the unified rendering pipeline
+            # ---- Stage: Render pipeline ----
+            _t0 = time.perf_counter()
             frame = pipeline.process(
                 frame=frame,
                 hands=hands,
@@ -229,6 +264,8 @@ def main():
                 t=t,
                 layer_buf=layer_buf,
             )
+            if show_profile:
+                prof["pipeline"] = prof["pipeline"] * (1 - _ALPHA) + (time.perf_counter() - _t0) * 1000 * _ALPHA
 
             if show_debug:
                 hand_skeleton(frame, hands)
@@ -238,6 +275,48 @@ def main():
                 bloom_tag = 'ON' if pipeline.bloom_enabled else 'OFF'
                 draw_text(frame, f"FPS: {fps:05.1f} | Bloom: {bloom_tag} | DS: {pipeline.bloom_downsample}x", (18, 92), .58, 1)
                 draw_text(frame, "Open palm=Portal | Pinch/Fist=Orb | Point=Lightning | V-Sign=Frost | Flat hand=Slash | Two hands=Shield/Gate", (18, frame.shape[0] - 22), .52, 1)
+
+            # ---- Profiler HUD panel ----
+            if show_profile:
+                _total = sum(prof.values())
+                _px, _py = frame.shape[1] - 270, 30
+                _lines = [
+                    f"Capture   : {prof['capture']:5.1f} ms",
+                    f"MediaPipe : {prof['mediapipe']:5.1f} ms",
+                    f"Gesture   : {prof['gesture']:5.1f} ms",
+                    f"Effects   : {prof['effects']:5.1f} ms",
+                    f"Pipeline  : {prof['pipeline']:5.1f} ms",
+                    f"Display   : {prof['display']:5.1f} ms",
+                    f"Recording : {prof['recording']:5.1f} ms",
+                    f"Total     : {_total:5.1f} ms",
+                    f"FPS       : {fps:5.1f}",
+                ]
+                # Semi-transparent dark background box
+                _bx1, _by1 = _px - 8, _py - 18
+                _bx2, _by2 = _px + 258, _py + len(_lines) * 18 + 4
+                _overlay = frame.copy()
+                cv2.rectangle(_overlay, (_bx1, _by1), (_bx2, _by2), (15, 15, 15), -1)
+                cv2.addWeighted(_overlay, 0.65, frame, 0.35, 0, dst=frame)
+                for _i, _line in enumerate(_lines):
+                    _col = (100, 255, 120) if _i < len(_lines) - 2 else (255, 220, 80)
+                    cv2.putText(frame, _line, (_px, _py + _i * 18),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.48, (0, 0, 0), 3, cv2.LINE_AA)
+                    cv2.putText(frame, _line, (_px, _py + _i * 18),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.48, _col, 1, cv2.LINE_AA)
+                # Console log at ~1 Hz
+                _now_log = time.perf_counter()
+                if _now_log - _prof_log_last >= _prof_log_interval:
+                    _prof_log_last = _now_log
+                    print(f"[PROFILE] "
+                          f"Capture={prof['capture']:.1f}ms "
+                          f"MediaPipe={prof['mediapipe']:.1f}ms "
+                          f"Gesture={prof['gesture']:.1f}ms "
+                          f"Effects={prof['effects']:.1f}ms "
+                          f"Pipeline={prof['pipeline']:.1f}ms "
+                          f"Display={prof['display']:.1f}ms "
+                          f"Recording={prof['recording']:.1f}ms "
+                          f"Total={_total:.1f}ms "
+                          f"FPS={fps:.1f}")
 
             # Draw recording HUD overlay
             if recording:
@@ -255,16 +334,30 @@ def main():
                 else:
                     save_msg = None
 
-            # Write the final fully processed frame to the video file
+            # ---- Stage: Recording write ----
+            _t0 = time.perf_counter()
             if recording and video_writer is not None:
                 video_writer.write(frame)
+            if show_profile:
+                prof["recording"] = prof["recording"] * (1 - _ALPHA) + (time.perf_counter() - _t0) * 1000 * _ALPHA
 
+            # ---- Stage: Display ----
+            _t0 = time.perf_counter()
             cv2.imshow(win, frame)
             key = cv2.waitKey(1) & 0xFF
+            if show_profile:
+                prof["display"] = prof["display"] * (1 - _ALPHA) + (time.perf_counter() - _t0) * 1000 * _ALPHA
             if key == ord(controls.get("quit", "q")):
                 break
             if key == ord(controls.get("debug", "d")):
                 show_debug = not show_debug
+            if key == ord('p'):
+                show_profile = not show_profile
+                if show_profile:
+                    # Reset accumulators when turning profiler on so stale values don't show
+                    for k in prof:
+                        prof[k] = 0.0
+                    _prof_log_last = time.perf_counter()
             if key == ord(controls.get("next_power", "n")):
                 current_idx = (current_idx + 1) % len(power_names)
                 auto_mode = False
