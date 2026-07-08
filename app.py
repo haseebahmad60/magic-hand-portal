@@ -204,7 +204,8 @@ def main():
                     progress = sw["age"] / sw["lifetime"]
                     sw["amplitude"] = sw["max_amplitude"] * (1.0 - progress)
                     active_sw.append(sw)
-            shockwaves = active_sw
+            # Cap at 2 simultaneous shockwaves -- apply_refraction costs O(N*pixels) per wave
+            shockwaves = active_sw[-2:]
 
             # Trigger lightning shockwaves dynamically
             if active_power == "lightning" and hands and enable_shockwave and random.random() < 0.12:

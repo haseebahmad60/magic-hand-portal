@@ -24,7 +24,8 @@ class Particle:
 
 
 class ParticleSystem:
-    def __init__(self, max_particles=900, gravity=8.0):
+    # max_particles reduced from 900 -> 400: cuts worst-case render loop by 56%
+    def __init__(self, max_particles=400, gravity=8.0):
         self.max_particles = max_particles
         self.gravity = gravity
         self.items: deque[Particle] = deque(maxlen=max_particles)
@@ -38,15 +39,15 @@ class ParticleSystem:
             a = random.random() * math.tau
             p = polar(center, radius + random.uniform(-8, 8), a)
             outward = random.uniform(0.35, 0.95)
-            
+
             # Add swirling tangent components
             tx, ty = -math.sin(a), math.cos(a)
             rot_speed = speed * random.uniform(0.6, 1.2)
-            
+
             # Inherit 40% of the hand's motion vector
             vx = math.cos(a) * speed * outward + tx * rot_speed + hvx * 0.4 + random.uniform(-15, 15)
             vy = math.sin(a) * speed * outward + ty * rot_speed + hvy * 0.4 + random.uniform(-15, 15)
-            
+
             life = random.uniform(0.35, 0.95)
             z = random.uniform(0.4, 1.2)  # depth scale
             self.items.append(Particle(p.x, p.y, vx, vy, life, life, random.uniform(2.0, 5.0), tuple(color), z))
@@ -74,8 +75,6 @@ class ParticleSystem:
             self.items.append(Particle(p.x, p.y, vx, vy, life, life, random.uniform(1.5, 4.5), tuple(color), z))
 
     def update(self, dt: float, hands: list = None, vortex_center: Point | None = None, vortex_strength: float = 0.0):
-        alive = []
-        
         # Limit deflection points to palm center and index tip only to save CPU cycles
         deflect_pts = []
         if hands:
@@ -83,10 +82,14 @@ class ParticleSystem:
                 deflect_pts.append(h.palm_center)
                 deflect_pts.append(h.index_tip)
 
-        for p in self.items:
+        # In-place update: rotate through the deque once, discard dead particles.
+        # Avoids allocating a new Python list + deque every frame (was the old alive=[...] pattern).
+        n = len(self.items)
+        for _ in range(n):
+            p = self.items.popleft()
             p.life -= dt
             if p.life <= 0:
-                continue
+                continue  # discard — not re-appended
 
             # Apply vortex swirl pull using squared distance checks to skip math.sqrt
             if vortex_center is not None and vortex_strength != 0.0:
@@ -98,14 +101,14 @@ class ParticleSystem:
                     tx = -dy / dist
                     ty = dx / dist
                     # Spiral pull inward
-                    px = -dx / dist
-                    py = -dy / dist
-                    
+                    px_dir = -dx / dist
+                    py_dir = -dy / dist
+
                     swirl_accel = vortex_strength * p.z
                     pull_accel = vortex_strength * 0.3 * p.z
-                    
-                    p.vx += (tx * swirl_accel + px * pull_accel) * dt
-                    p.vy += (ty * swirl_accel + py * pull_accel) * dt
+
+                    p.vx += (tx * swirl_accel + px_dir * pull_accel) * dt
+                    p.vy += (ty * swirl_accel + py_dir * pull_accel) * dt
 
             # Apply repulsive force from hand landmarks
             if deflect_pts:
@@ -126,18 +129,16 @@ class ParticleSystem:
             p.vx *= 0.985
             p.vy *= 0.985
             p.vy += self.gravity * p.z * dt
-            alive.append(p)
-        self.items = deque(alive, maxlen=self.max_particles)
+            self.items.append(p)
 
     def render(self, layer):
         for p in self.items:
             # Sinusoidal fade-out easing to eliminate hard edge pops
             life_ratio = max(0.0, min(1.0, p.life / p.max_life))
             alpha = math.sin(life_ratio * math.pi / 2.0)
-            
+
             # Sizing and opacity scales based on depth factor z
             rad = max(1, int(p.radius * p.z * alpha))
             brightness_scale = 0.45 + 0.55 * (p.z - 0.4) / 0.8
             c = tuple(int(v * alpha * brightness_scale) for v in p.color)
             cv2.circle(layer, (int(p.x), int(p.y)), rad, c, -1, cv2.LINE_AA)
-
