@@ -9,6 +9,7 @@ from effects.base import BaseEffect
 from effects.particles import ParticleSystem
 from utils.math2d import polar, Point
 from effects.common import get_effect_center, get_adaptive_radius
+from utils.animation import Animator, Ease
 
 
 class PortalEffect(BaseEffect):
@@ -22,6 +23,7 @@ class PortalEffect(BaseEffect):
         self.secondary = tuple(self.cfg.get("secondary_color", [255, 160, 40]))
         self.particles = ParticleSystem(gravity=0.0)
         self.intensity = 0.0
+        self.animator = Animator(initial_value=0.0, speed_up=2.5, speed_down=1.8, easing=Ease.linear)
         self.phase = 0.0
         self.spawn_burst_flag = False
         self.last_center: Point | None = None
@@ -46,6 +48,7 @@ class PortalEffect(BaseEffect):
     def reset(self):
         self.particles.clear()
         self.spawn_burst_flag = False
+        self.animator.value = 0.0
         self.intensity = 0.0
         self.phase = 0.0
         self.radius = float(self.cfg.get("base_radius", 105))
@@ -54,9 +57,8 @@ class PortalEffect(BaseEffect):
 
     def update(self, dt, hands, gesture):
         active = bool(hands) and gesture.stable_name in {"portal", "open_palm"}
-        # Summon (upwards over 400ms) or Collapse (downwards over 550ms)
-        self.intensity += (2.5 if active else -1.8) * dt
-        self.intensity = max(0.0, min(1.0, self.intensity))
+        # Summon (upwards over 400ms) or Collapse (downwards over 550ms) via Animator
+        self.intensity = self.animator.update(dt, active)
         self.phase += dt
 
         hand_vel_x, hand_vel_y = 0.0, 0.0

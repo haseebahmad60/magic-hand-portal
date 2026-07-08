@@ -10,6 +10,7 @@ import yaml
 from vision.hand_tracker import HandTracker
 from gestures.gesture_engine import GestureEngine
 from render.compositor import make_layer, add_glow, draw_text, apply_refraction
+from render.pipeline import RenderPipeline
 from effects.portal import PortalEffect
 from effects.chakra import ChakraOrbEffect
 from effects.lightning import LightningEffect
@@ -94,6 +95,9 @@ def main():
     glow_downsample = int(render_cfg.get("glow_downsample", 4))
     enable_shockwave = bool(render_cfg.get("enable_shockwave", True))
 
+    # Initialize Render Pipeline
+    pipeline = RenderPipeline(render_cfg)
+
     # Recording state variables
     recording_cfg = render_cfg.get("recording", {})
     recording_enabled = bool(recording_cfg.get("enabled", True))
@@ -152,6 +156,8 @@ def main():
                         "age": 0.0,
                         "lifetime": 0.45
                     })
+                # Trigger camera shake on transition
+                pipeline.camera.shake(amplitude=8.0, duration=0.30)
 
             # Update shockwaves
             active_sw = []
@@ -176,6 +182,8 @@ def main():
                     "age": 0.0,
                     "lifetime": 0.25
                 })
+                # Trigger camera shake on lightning strike
+                pipeline.camera.shake(amplitude=14.0, duration=0.25)
 
             # Trigger slash shockwaves dynamically
             if active_power == "slash" and hands and enable_shockwave:
@@ -193,22 +201,27 @@ def main():
                             "age": 0.0,
                             "lifetime": 0.35
                         })
+                        # Trigger camera shake on slash swing
+                        pipeline.camera.shake(amplitude=6.0, duration=0.20)
+
+            # Update camera shake
+            pipeline.update(dt)
 
             for name, effect in effects.items():
                 # Update all effects, but render active plus fading effects.
                 effect.update(dt, hands, gesture)
 
-            layer = make_layer(frame)
-            # Render active effect last/strongest; render others too if they are fading.
-            for name, effect in effects.items():
-                if name == active_power or getattr(effect, "intensity", 0) > 0.02:
-                    effect.render(frame, layer, hands, gesture, t)
-
-            # Apply refraction warping first
-            if enable_shockwave and shockwaves:
-                frame = apply_refraction(frame, shockwaves)
-
-            frame = add_glow(frame, layer, strength=glow_strength, passes=bloom_passes, downsample_factor=glow_downsample)
+            # Route through the unified rendering pipeline
+            frame = pipeline.process(
+                frame=frame,
+                hands=hands,
+                gesture=gesture,
+                effects=effects,
+                active_power=active_power,
+                shockwaves=shockwaves,
+                enable_shockwave=enable_shockwave,
+                t=t
+            )
 
             if show_debug:
                 hand_skeleton(frame, hands)

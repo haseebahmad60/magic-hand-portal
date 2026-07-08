@@ -9,6 +9,7 @@ from effects.base import BaseEffect
 from effects.particles import ParticleSystem
 from utils.math2d import polar, Point, safe_radius
 from effects.common import get_effect_center, get_adaptive_radius
+from utils.animation import Animator, Ease
 
 
 class FrostShieldEffect(BaseEffect):
@@ -22,6 +23,7 @@ class FrostShieldEffect(BaseEffect):
         self.secondary = tuple(self.cfg.get("secondary_color", [255, 255, 255]))
         self.particles = ParticleSystem(gravity=22.0)
         self.intensity = 0.0
+        self.animator = Animator(initial_value=0.0, speed_up=1.0, speed_down=1.8, easing=Ease.linear)
         self.phase = 0.0
         self.spawn_burst_flag = False
 
@@ -35,6 +37,7 @@ class FrostShieldEffect(BaseEffect):
     def reset(self):
         self.particles.clear()
         self.spawn_burst_flag = False
+        self.animator.value = 0.0
         self.intensity = 0.0
         self.phase = 0.0
         self.radius = float(self.cfg.get("base_radius", 95))
@@ -42,8 +45,7 @@ class FrostShieldEffect(BaseEffect):
 
     def update(self, dt, hands, gesture):
         active = bool(hands) and gesture.stable_name in {"two_fingers", "frost"}
-        self.intensity += (1.0 if active else -1.8) * dt
-        self.intensity = max(0.0, min(1.0, self.intensity))
+        self.intensity = self.animator.update(dt, active)
         self.phase += dt
 
         if hands:

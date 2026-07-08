@@ -9,6 +9,7 @@ from effects.base import BaseEffect
 from effects.particles import ParticleSystem, Particle
 from utils.math2d import Point, distance, polar
 from effects.common import get_effect_center
+from utils.animation import Animator, Ease
 
 
 class SlashEffect(BaseEffect):
@@ -21,6 +22,7 @@ class SlashEffect(BaseEffect):
         self.particles = ParticleSystem(gravity=6.0)
         self.trail: list[tuple[Point, float]] = []
         self.intensity = 0.0
+        self.animator = Animator(initial_value=0.0, speed_up=2.5, speed_down=2.0, easing=Ease.linear)
         self.last_pos: Point | None = None
 
     def on_enter(self):
@@ -32,6 +34,7 @@ class SlashEffect(BaseEffect):
     def reset(self):
         self.trail.clear()
         self.particles.clear()
+        self.animator.value = 0.0
         self.intensity = 0.0
         self.last_pos = None
 
@@ -53,7 +56,7 @@ class SlashEffect(BaseEffect):
 
     def update(self, dt, hands, gesture):
         active = bool(hands) and gesture.stable_name == "slash"
-        self.intensity = max(0.0, min(1.0, self.intensity + (2.5 if active else -2.0) * dt))
+        self.intensity = self.animator.update(dt, active)
 
         now = time.perf_counter()
         # Age out old trail points

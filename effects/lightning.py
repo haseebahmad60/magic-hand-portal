@@ -7,6 +7,7 @@ import cv2
 from effects.base import BaseEffect
 from utils.math2d import Point, distance, normalized
 from effects.particles import ParticleSystem
+from utils.animation import Animator, Ease
 
 
 class LightningEffect(BaseEffect):
@@ -18,6 +19,7 @@ class LightningEffect(BaseEffect):
         self.secondary = tuple(self.cfg.get("secondary_color", [255, 255, 255]))
         self.trail: list[Point] = []
         self.intensity = 0.0
+        self.animator = Animator(initial_value=0.0, speed_up=2.5, speed_down=2.0, easing=Ease.linear)
         self.particles = ParticleSystem(gravity=25.0)  # Gravity pulls sparks down like real electricity
 
     def on_enter(self):
@@ -26,11 +28,12 @@ class LightningEffect(BaseEffect):
     def reset(self):
         self.trail.clear()
         self.particles.clear()
+        self.animator.value = 0.0
         self.intensity = 0.0
 
     def update(self, dt, hands, gesture):
         active = bool(hands) and gesture.stable_name in {"point", "lightning"}
-        self.intensity = max(0.0, min(1.0, self.intensity + (2.5 if active else -2.0) * dt))
+        self.intensity = self.animator.update(dt, active)
         if active and hands:
             tip = hands[0].index_tip
             self.trail.append(tip)

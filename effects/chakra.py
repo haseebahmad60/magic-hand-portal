@@ -8,6 +8,7 @@ from effects.base import BaseEffect
 from effects.particles import ParticleSystem
 from utils.math2d import polar
 from effects.common import get_effect_center, get_adaptive_radius
+from utils.animation import Animator, Ease
 
 
 class ChakraOrbEffect(BaseEffect):
@@ -19,6 +20,7 @@ class ChakraOrbEffect(BaseEffect):
         self.color = tuple(self.cfg.get("color", [255, 120, 60]))
         self.secondary = tuple(self.cfg.get("secondary_color", [255, 255, 255]))
         self.intensity = 0.0
+        self.animator = Animator(initial_value=0.0, speed_up=2.0, speed_down=1.5, easing=Ease.linear)
         self.particles = ParticleSystem(gravity=0.0)
         self.spawn_burst_flag = False
 
@@ -31,11 +33,12 @@ class ChakraOrbEffect(BaseEffect):
     def reset(self):
         self.particles.clear()
         self.spawn_burst_flag = False
+        self.animator.value = 0.0
         self.intensity = 0.0
 
     def update(self, dt, hands, gesture):
         active = bool(hands) and gesture.stable_name in {"chakra", "pinch", "fist", "two_hand_focus"}
-        self.intensity = max(0.0, min(1.0, self.intensity + (2.0 if active else -1.5) * dt))
+        self.intensity = self.animator.update(dt, active)
         
         if hands and self.intensity > 0.1:
             c = get_effect_center(hands)

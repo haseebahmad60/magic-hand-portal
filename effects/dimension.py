@@ -8,6 +8,7 @@ import numpy as np
 from effects.base import BaseEffect
 from utils.math2d import polar
 from effects.common import get_effect_center, get_adaptive_radius
+from utils.animation import Animator, Ease
 
 
 class DimensionGateEffect(BaseEffect):
@@ -19,17 +20,19 @@ class DimensionGateEffect(BaseEffect):
         self.secondary = tuple(self.cfg.get("secondary_color", [90, 220, 255]))
         self.radius = float(self.cfg.get("base_radius", 125))
         self.intensity = 0.0
+        self.animator = Animator(initial_value=0.0, speed_up=1.6, speed_down=1.2, easing=Ease.linear)
 
     def on_enter(self):
         pass
 
     def reset(self):
+        self.animator.value = 0.0
         self.intensity = 0.0
         self.radius = float(self.cfg.get("base_radius", 125))
 
     def update(self, dt, hands, gesture):
         active = len(hands) >= 2 and gesture.stable_name in {"two_open_hands", "dimension"}
-        self.intensity = max(0.0, min(1.0, self.intensity + (1.6 if active else -1.2) * dt))
+        self.intensity = self.animator.update(dt, active)
         if len(hands) >= 2:
             self.radius += (
                 get_adaptive_radius(

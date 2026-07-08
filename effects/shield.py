@@ -7,6 +7,7 @@ import numpy as np
 from effects.base import BaseEffect
 from utils.math2d import polar
 from effects.common import get_effect_center, get_adaptive_radius
+from utils.animation import Animator, Ease
 
 
 class ShieldEffect(BaseEffect):
@@ -18,11 +19,13 @@ class ShieldEffect(BaseEffect):
         self.secondary = tuple(self.cfg.get("secondary_color", [40, 120, 255]))
         self.radius = float(self.cfg.get("base_radius", 145))
         self.intensity = 0.0
+        self.animator = Animator(initial_value=0.0, speed_up=1.9, speed_down=1.5, easing=Ease.linear)
 
     def on_enter(self):
         pass
 
     def reset(self):
+        self.animator.value = 0.0
         self.intensity = 0.0
         self.radius = float(self.cfg.get("base_radius", 145))
 
@@ -31,7 +34,7 @@ class ShieldEffect(BaseEffect):
         # choose_auto_power routes all non-two_open_hands two-hand poses here, so we must match.
         active = (len(hands) >= 2
                   and gesture.stable_name not in {"two_open_hands", "none"})
-        self.intensity = max(0.0, min(1.0, self.intensity + (1.9 if active else -1.5) * dt))
+        self.intensity = self.animator.update(dt, active)
         if len(hands) >= 2:
             self.radius += (
                 get_adaptive_radius(

@@ -18,6 +18,12 @@ render:
   glow_downsample: 4
   hud: true
   enable_shockwave: true
+  pipeline:
+    enabled: true
+  bloom:
+    enabled: true
+  camera_shake:
+    enabled: true
   recording:
     enabled: true
     fps: 30
