@@ -94,6 +94,16 @@ def main():
     glow_downsample = int(render_cfg.get("glow_downsample", 4))
     enable_shockwave = bool(render_cfg.get("enable_shockwave", True))
 
+    # Recording state variables
+    recording_cfg = render_cfg.get("recording", {})
+    recording_enabled = bool(recording_cfg.get("enabled", True))
+    recording = False
+    video_writer = None
+    recording_error = None
+    save_msg = None
+    save_msg_time = 0.0
+    rec_filename = None
+
     shockwaves: list[dict] = []
     last = time.perf_counter()
     fps = 0.0
@@ -207,6 +217,26 @@ def main():
                 draw_text(frame, f"FPS: {fps:05.1f} | Downsample: {glow_downsample}x", (18, 92), .58, 1)
                 draw_text(frame, "Open palm=Portal | Pinch/Fist=Orb | Point=Lightning | V-Sign=Frost | Flat hand=Slash | Two hands=Shield/Gate", (18, frame.shape[0] - 22), .52, 1)
 
+            # Draw recording HUD overlay
+            if recording:
+                # Blinking red dot
+                if int(time.time() * 2) % 2 == 0:
+                    cv2.circle(frame, (frame.shape[1] - 110, 26), 6, (0, 0, 255), -1, cv2.LINE_AA)
+                cv2.putText(frame, "REC", (frame.shape[1] - 95, 33), cv2.FONT_HERSHEY_SIMPLEX, 0.62, (235, 245, 255), 2, cv2.LINE_AA)
+
+            if recording_error is not None:
+                draw_text(frame, f"ERROR: {recording_error}", (18, 122), 0.58, 1)
+
+            if save_msg is not None:
+                if time.time() - save_msg_time < 4.0:
+                    draw_text(frame, save_msg, (18, 122), 0.58, 1)
+                else:
+                    save_msg = None
+
+            # Write the final fully processed frame to the video file
+            if recording and video_writer is not None:
+                video_writer.write(frame)
+
             cv2.imshow(win, frame)
             key = cv2.waitKey(1) & 0xFF
             if key == ord(controls.get("quit", "q")):
@@ -227,7 +257,42 @@ def main():
                 for e in effects.values():
                     e.reset()
                 effects[active_power].on_enter()  # re-arm entry burst for active effect
+            if recording_enabled and key == ord(controls.get("record", "r")):
+                if not recording:
+                    try:
+                        output_dir = ROOT / recording_cfg.get("output_dir", "recordings")
+                        output_dir.mkdir(parents=True, exist_ok=True)
+                        rec_filename = output_dir / f"recording_{time.strftime('%Y%m%d_%H%M%S')}.mp4"
+                        
+                        fourcc = cv2.VideoWriter_fourcc(*recording_cfg.get("codec", "mp4v"))
+                        fps_val = int(recording_cfg.get("fps", 30))
+                        
+                        fh, fw = frame.shape[:2]
+                        video_writer = cv2.VideoWriter(str(rec_filename), fourcc, fps_val, (fw, fh))
+                        
+                        if not video_writer.isOpened():
+                            recording_error = "Could not initialize VideoWriter"
+                            video_writer = None
+                            recording = False
+                        else:
+                            recording = True
+                            recording_error = None
+                            save_msg = None
+                    except Exception as e:
+                        recording_error = f"Recording error: {str(e)}"
+                        video_writer = None
+                        recording = False
+                else:
+                    if video_writer is not None:
+                        video_writer.release()
+                        video_writer = None
+                    recording = False
+                    recording_error = None
+                    save_msg = f"Saved: {rec_filename.name}"
+                    save_msg_time = time.time()
     finally:
+        if video_writer is not None:
+            video_writer.release()
         tracker.close()
         cap.release()
         cv2.destroyAllWindows()

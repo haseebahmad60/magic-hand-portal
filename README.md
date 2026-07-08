@@ -62,6 +62,7 @@ Featuring vectorized custom particle systems, real-time screen-space shockwave r
 | :---: | :--- | :--- |
 | **`q`** | Quit | Closes the application. |
 | **`d`** | Toggle Debug | Show/Hide hand skeleton tracking and diagnostics HUD. |
+| **`r`** | Record Demo | Start or Stop real-time MP4 video recording (saved in `recordings/`). |
 | **`a`** | Auto Mode | Automatically swap powers based on your active gesture. |
 | **`m`** | Manual Mode | Lock the active power and turn off automatic gesture selection. |
 | **`n`** | Next Power | Cycle manually to the next power (turns off Auto Mode). |

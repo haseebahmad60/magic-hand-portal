@@ -18,6 +18,11 @@ render:
   glow_downsample: 4
   hud: true
   enable_shockwave: true
+  recording:
+    enabled: true
+    fps: 30
+    codec: mp4v
+    output_dir: recordings
 
 controls:
   quit: q
@@ -27,6 +32,7 @@ controls:
   mode_auto: a
   mode_manual: m
   clear: c
+  record: r
 
 powers:
   auto_mode: true
