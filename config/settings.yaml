@@ -1,0 +1,71 @@
+camera:
+  index: 0
+  width: 1280
+  height: 720
+  mirror: true
+
+mediapipe:
+  max_num_hands: 2
+  model_complexity: 1
+  min_detection_confidence: 0.65
+  min_tracking_confidence: 0.65
+
+render:
+  show_debug: true
+  target_fps: 60
+  glow_strength: 0.85
+  bloom_passes: 2
+  glow_downsample: 4
+  hud: true
+  enable_shockwave: true
+
+controls:
+  quit: q
+  debug: d
+  next_power: n
+  prev_power: b
+  mode_auto: a
+  mode_manual: m
+  clear: c
+
+powers:
+  auto_mode: true
+  default_power: portal
+  portal:
+    enabled: true
+    base_radius: 105
+    color: [60, 190, 255]
+    secondary_color: [255, 160, 40]
+    particles_per_second: 120
+  chakra:
+    enabled: true
+    base_radius: 70
+    color: [255, 120, 60]
+    secondary_color: [255, 255, 255]
+    particles_per_second: 160
+  lightning:
+    enabled: true
+    color: [255, 230, 80]
+    secondary_color: [255, 255, 255]
+    bolts: 9
+  shield:
+    enabled: true
+    base_radius: 145
+    color: [120, 255, 210]
+    secondary_color: [40, 120, 255]
+  slash:
+    enabled: true
+    color: [190, 90, 255]
+    secondary_color: [255, 255, 255]
+  dimension:
+    enabled: true
+    base_radius: 125
+    color: [255, 70, 160]
+    secondary_color: [90, 220, 255]
+  frost:
+    enabled: true
+    base_radius: 95
+    color: [255, 225, 140]       # Light icy blue (BGR)
+    secondary_color: [255, 255, 255] # Ice white
+    particles_per_second: 80
+
