@@ -5,6 +5,7 @@ import random
 from pathlib import Path
 
 import cv2
+import numpy as np
 import yaml
 
 from vision.hand_tracker import HandTracker
@@ -112,7 +113,12 @@ def main():
     last = time.perf_counter()
     fps = 0.0
     win = "Hand Portal Pro - q quit | d debug | n/b power | a auto | m manual"
-    
+
+    # Pre-allocate the emissive layer buffer once (reused every frame)
+    _frame_h = int(cam_cfg.get("height", 720))
+    _frame_w = int(cam_cfg.get("width", 1280))
+    layer_buf = np.zeros((_frame_h, _frame_w, 3), dtype=np.uint8)
+
     # Initialize active power transitions
     active_power = power_names[current_idx]
     last_active = active_power
@@ -220,14 +226,17 @@ def main():
                 active_power=active_power,
                 shockwaves=shockwaves,
                 enable_shockwave=enable_shockwave,
-                t=t
+                t=t,
+                layer_buf=layer_buf,
             )
 
             if show_debug:
                 hand_skeleton(frame, hands)
-                draw_text(frame, f"Power: {active_power.upper()}  Mode: {'AUTO' if auto_mode else 'MANUAL'}", (18, 34), .72, 2)
+                mode_str = 'PERF' if pipeline.performance_mode else ('AUTO' if auto_mode else 'MANUAL')
+                draw_text(frame, f"Power: {active_power.upper()}  Mode: {mode_str}", (18, 34), .72, 2)
                 draw_text(frame, f"Gesture: {gesture.name} (Conf: {gesture.confidence:.2f}, Stable: {gesture.is_stable}) | Hands: {len(hands)}", (18, 64), .58, 1)
-                draw_text(frame, f"FPS: {fps:05.1f} | Downsample: {glow_downsample}x", (18, 92), .58, 1)
+                bloom_tag = 'ON' if pipeline.bloom_enabled else 'OFF'
+                draw_text(frame, f"FPS: {fps:05.1f} | Bloom: {bloom_tag} | DS: {pipeline.bloom_downsample}x", (18, 92), .58, 1)
                 draw_text(frame, "Open palm=Portal | Pinch/Fist=Orb | Point=Lightning | V-Sign=Frost | Flat hand=Slash | Two hands=Shield/Gate", (18, frame.shape[0] - 22), .52, 1)
 
             # Draw recording HUD overlay

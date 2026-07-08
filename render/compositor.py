@@ -4,49 +4,85 @@ import cv2
 import numpy as np
 
 
-def make_layer(frame):
+# ---------------------------------------------------------------------------
+# Module-level buffer pool -- allocated once per resolution, reused every frame
+# ---------------------------------------------------------------------------
+_BUFFER_CACHE: dict = {}   # (h, w) -> (out_buf, small_glow_buf)
+
+
+def _get_buffers(h: int, w: int, small_h: int, small_w: int):
+    """Return pre-allocated (out_buf, small_glow_buf) for this frame size."""
+    key = (h, w)
+    entry = _BUFFER_CACHE.get(key)
+    if entry is None:
+        out_buf = np.empty((h, w, 3), dtype=np.uint8)
+        small_glow_buf = np.empty((small_h, small_w, 3), dtype=np.uint8)
+        _BUFFER_CACHE[key] = (out_buf, small_glow_buf)
+        return out_buf, small_glow_buf
+    out_buf, small_glow_buf = entry
+    if small_glow_buf.shape[:2] != (small_h, small_w):
+        small_glow_buf = np.empty((small_h, small_w, 3), dtype=np.uint8)
+        _BUFFER_CACHE[key] = (out_buf, small_glow_buf)
+    return out_buf, small_glow_buf
+
+
+# Bloom quality presets: (passes, downsample_factor)
+BLOOM_QUALITY: dict = {
+    "low":    (1, 8),
+    "medium": (2, 4),
+    "high":   (2, 2),
+}
+
+
+def make_layer(frame: np.ndarray) -> np.ndarray:
     return np.zeros_like(frame, dtype=np.uint8)
 
 
 def add_glow(frame, layer, strength=0.8, passes=2, downsample_factor=4):
-    out = frame.copy()  # Create a copy to prevent additive frame corruption
+    """Composite emissive layer onto frame with downsampled Gaussian bloom.
+
+    Optimised: no per-call frame.copy() or small_glow allocation.
+    Uses module-level pre-allocated buffers keyed by resolution.
+    """
+    h, w = frame.shape[:2]
 
     if downsample_factor <= 1:
-        # Full resolution fallback
+        # Full-res fallback -- copy unavoidable here
+        out = frame.copy()
         for i in range(max(1, passes)):
             k = 17 + i * 18
             if k % 2 == 0:
                 k += 1
             blurred = cv2.GaussianBlur(layer, (k, k), 0)
             cv2.addWeighted(out, 1.0, blurred, strength / (i + 1), 0, dst=out)
-        cv2.addWeighted(out, 1.0, layer, 0.9, 0, dst=out)
+        cv2.addWeighted(out, 1.0, layer, 0.6, 0, dst=out)
         return out
 
-    h, w = layer.shape[:2]
     small_w = max(1, w // downsample_factor)
     small_h = max(1, h // downsample_factor)
+    out_buf, small_glow_buf = _get_buffers(h, w, small_h, small_w)
 
-    # Downsample layer to speed up Gaussian Blur significantly
+    # Downsample emissive layer
     small_layer = cv2.resize(layer, (small_w, small_h), interpolation=cv2.INTER_LINEAR)
-    small_glow = np.zeros_like(small_layer)
+    # Zero the reusable glow accumulator in-place (cheap: small buffer)
+    small_glow_buf[:] = 0
 
     for i in range(max(1, passes)):
-        # Scale kernel size down proportionally
         k = (17 + i * 18) // downsample_factor
         if k % 2 == 0:
             k += 1
         k = max(3, k)
-        
         blurred = cv2.GaussianBlur(small_layer, (k, k), 0)
-        cv2.addWeighted(small_glow, 1.0, blurred, strength / (i + 1), 0, dst=small_glow)
+        cv2.addWeighted(small_glow_buf, 1.0, blurred, strength / (i + 1), 0, dst=small_glow_buf)
 
-    # Upsample back to original size with bilinear interpolation
-    glow_upsampled = cv2.resize(small_glow, (w, h), interpolation=cv2.INTER_LINEAR)
+    # Upsample accumulated glow back to full resolution
+    glow_up = cv2.resize(small_glow_buf, (w, h), interpolation=cv2.INTER_LINEAR)
 
-    # Blend onto the clean copy
-    cv2.addWeighted(out, 1.0, glow_upsampled, 1.0, 0, dst=out)
-    cv2.addWeighted(out, 1.0, layer, 0.9, 0, dst=out)
-    return out
+    # Write to pre-allocated output buffer -- no new allocation
+    np.copyto(out_buf, frame)
+    cv2.addWeighted(out_buf, 1.0, glow_up, 1.0, 0, dst=out_buf)
+    cv2.addWeighted(out_buf, 1.0, layer, 0.6, 0, dst=out_buf)
+    return out_buf
 
 
 def draw_text(frame, text, pos, scale=0.65, thickness=1):

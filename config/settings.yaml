@@ -14,14 +14,18 @@ render:
   show_debug: true
   target_fps: 60
   glow_strength: 0.85
-  bloom_passes: 2
-  glow_downsample: 4
   hud: true
   enable_shockwave: true
+  # performance_mode: true disables bloom entirely for maximum FPS
+  performance_mode: false
   pipeline:
     enabled: true
   bloom:
-    enabled: true
+    # Set enabled: true to turn on Gaussian bloom glow.
+    # On most systems bloom_passes:2 + quality:medium costs ~3-6 ms per frame.
+    enabled: false
+    quality: medium      # low (1pass/8x), medium (2pass/4x), high (2pass/2x)
+    scale: 0.25          # informational alias for quality:medium (downsample 4x)
   camera_shake:
     enabled: true
   recording:
