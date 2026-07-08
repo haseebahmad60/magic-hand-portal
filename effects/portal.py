@@ -94,7 +94,7 @@ class PortalEffect(BaseEffect):
                     center,
                     self.radius * self.intensity,
                     self.color,
-                    int(3 + 8 * self.intensity),
+                    int(2 + 4 * self.intensity),
                     speed=70 + 70 * self.intensity,
                     hand_vel=(hand_vel_x, hand_vel_y)
                 )

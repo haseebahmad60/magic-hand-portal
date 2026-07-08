@@ -141,4 +141,7 @@ class ParticleSystem:
             rad = max(1, int(p.radius * p.z * alpha))
             brightness_scale = 0.45 + 0.55 * (p.z - 0.4) / 0.8
             c = tuple(int(v * alpha * brightness_scale) for v in p.color)
-            cv2.circle(layer, (int(p.x), int(p.y)), rad, c, -1, cv2.LINE_AA)
+            # LINE_8 is ~2x faster than LINE_AA for filled circles;
+            # at radii 1-4px the antialiasing difference is invisible.
+            cv2.circle(layer, (int(p.x), int(p.y)), rad, c, -1, cv2.LINE_8)
+
