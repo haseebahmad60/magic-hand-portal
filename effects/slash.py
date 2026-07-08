@@ -48,6 +48,7 @@ class SlashEffect(BaseEffect):
             life,
             random.uniform(1.5, 3.5),
             self.color if random.random() < 0.6 else self.secondary,
+            random.uniform(0.6, 1.2)  # z depth factor
         )
 
     def update(self, dt, hands, gesture):
