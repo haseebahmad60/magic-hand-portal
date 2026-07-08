@@ -76,29 +76,25 @@ class ParticleSystem:
     def update(self, dt: float, hands: list = None, vortex_center: Point | None = None, vortex_strength: float = 0.0):
         alive = []
         
-        # Precompute key deflection points for speed
+        # Limit deflection points to palm center and index tip only to save CPU cycles
         deflect_pts = []
         if hands:
             for h in hands:
                 deflect_pts.append(h.palm_center)
                 deflect_pts.append(h.index_tip)
-                deflect_pts.append(h.middle_tip)
-                deflect_pts.append(h.ring_tip)
-                deflect_pts.append(h.pinky_tip)
-                deflect_pts.append(h.thumb_tip)
-                deflect_pts.append(h.wrist)
 
         for p in self.items:
             p.life -= dt
             if p.life <= 0:
                 continue
 
-            # Apply vortex swirl pull
+            # Apply vortex swirl pull using squared distance checks to skip math.sqrt
             if vortex_center is not None and vortex_strength != 0.0:
                 dx = p.x - vortex_center.x
                 dy = p.y - vortex_center.y
-                dist = math.hypot(dx, dy)
-                if dist > 8.0:
+                dist2 = dx * dx + dy * dy
+                if dist2 > 64.0:  # 8.0^2
+                    dist = math.sqrt(dist2)
                     tx = -dy / dist
                     ty = dx / dist
                     # Spiral pull inward
@@ -116,8 +112,9 @@ class ParticleSystem:
                 for pt in deflect_pts:
                     dx = p.x - pt.x
                     dy = p.y - pt.y
-                    dist = math.hypot(dx, dy)
-                    if dist < 45.0:
+                    dist2 = dx * dx + dy * dy
+                    if dist2 < 2025.0:  # 45.0^2
+                        dist = math.sqrt(dist2)
                         push = (1.0 - dist / 45.0) * 320.0  # Repulsive push force
                         if dist > 1e-3:
                             # scale force by depth z

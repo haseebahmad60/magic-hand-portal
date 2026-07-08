@@ -7,7 +7,7 @@ import numpy as np
 
 from effects.base import BaseEffect
 from effects.particles import ParticleSystem
-from utils.math2d import polar
+from utils.math2d import polar, Point
 from effects.common import get_effect_center, get_adaptive_radius
 
 
