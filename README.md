@@ -1,92 +1,103 @@
-# Hand Portal Pro 🌌⚡🛡️
+# Magic Hand Portal
 
-A high-performance, real-time computer vision application that translates hand gestures into interactive, cinematic visual effects (VFX) directly onto your webcam feed using **Python**, **OpenCV**, and **MediaPipe**.
+[![CI](https://github.com/haseebahmad60/magic-hand-portal/actions/workflows/ci.yml/badge.svg)](https://github.com/haseebahmad60/magic-hand-portal/actions/workflows/ci.yml)
 
-Featuring vectorized custom particle systems, real-time screen-space shockwave refractions, and robust hysteresis-based gesture tracking.
+A real-time computer-vision playground that maps hand gestures to visual effects drawn over a webcam feed. The project uses MediaPipe for landmarks, OpenCV for rendering, NumPy for particle calculations, and YAML for configuration.
 
----
+![Five hand poses, each with its effect](docs/demo.gif)
 
-## ✨ Features & Cinematic Powers
+The demo runs the real gesture engine and effects on synthetic hands. In the app, the effects are drawn over your webcam feed.
 
-*   🌌 **Portal (`portal`)**: Open palm triggers multi-ring rotating geometric runes with orbital particles.
-*   🔥 **Chakra Orb (`chakra`)**: A tight pinch or closed fist charges a dense, vibrating energy orb.
-*   ⚡ **Lightning (`lightning`)**: Pointing your index finger draws a continuous trail and strikes dynamic, branching bolts.
-*   ❄️ **Frost Shield (`frost`)**: A V-sign (two fingers) projects a rotating crystalline 6-pointed snowflake shield with falling snow.
-*   ⚔️ **Slash Blade (`slash`)**: A flat hand (blade hand) swipe fires a crescent neon energy slice, shooting sparks perpendicular to your motion.
-*   🛡️ **Forcefield (`shield`)**: Putting both hands up forms a large, interlocked hexagonal defensive shield.
-*   🌀 **Dimension Gate (`dimension`)**: Two open palms tear open a warping rectangular star-gate that distorts the space around it.
+## What it does
 
----
+The application tracks one or two hands, smooths landmark movement, identifies a set of gestures, and activates a matching effect:
 
-## ⚙️ Technical Highlights
+- Open palm: rotating portal
+- Pinch or closed fist: charged energy orb
+- Pointing gesture: lightning trail
+- Two raised fingers: frost shield
+- Flat-hand swipe: energy slash
+- Two open palms: dimension gate
+- Any other two-hand pose: forcefield
 
-1.  **High-Performance Vectorization**: Particle physics deflection and boundary forces are computed using optimized **NumPy structure-of-arrays** vector math rather than slow interpreter loops.
-2.  **Zero-Allocation Refraction Maps**: The screen-space shockwave pass utilizes preallocated float32 lookup grids (`cv2.remap`) cached by resolution, avoiding 30MB+ garbage collection overhead per frame.
-3.  **Hysteresis Filtering**: Gestures are smoothed through a rolling majority-vote filter window (12 frames) with a hysteresis latch, preventing rapid state flickering.
-4.  **Exponential Moving Average (EMA) Smoothing**: Coordinates are smoothed to eliminate tracking jitter before being fed to the geometry engines.
+Automatic mode selects effects from gestures. Manual controls can lock and cycle the current effect.
 
----
+## Technical approach
 
-## 🚀 Setup & Installation
+- MediaPipe hand landmarks provide the input geometry.
+- An exponential moving average reduces landmark jitter.
+- A rolling vote with hysteresis reduces rapid gesture switching.
+- NumPy arrays update groups of particles without per-particle Python loops.
+- OpenCV compositing adds glow and screen-space distortion.
+- `config/settings.yaml` keeps camera and effect parameters outside the source.
 
-### Prerequisites
-*   Python 3.10 or 3.11 (Recommended)
-*   A working webcam
-
-### Quick Start
-1.  **Clone the Repository**:
-    ```bash
-    git clone https://github.com/yourusername/hand-portal_pro.git
-    cd hand-portal_pro
-    ```
-
-2.  **Activate Virtual Environment & Install Dependencies**:
-    ```powershell
-    # On Windows
-    python -m venv .venv
-    .venv\Scripts\activate
-    cd hand_portal_pro
-    pip install -r requirements.txt
-    ```
-
-3.  **Run the Application**:
-    ```powershell
-    python app.py
-    ```
-
----
-
-## ⌨️ Controls Reference
-
-| Key | Action | Description |
-| :---: | :--- | :--- |
-| **`q`** | Quit | Closes the application. |
-| **`d`** | Toggle Debug | Show/Hide hand skeleton tracking and diagnostics HUD. |
-| **`r`** | Record Demo | Start or Stop real-time MP4 video recording (saved in `recordings/`). |
-| **`a`** | Auto Mode | Automatically swap powers based on your active gesture. |
-| **`m`** | Manual Mode | Lock the active power and turn off automatic gesture selection. |
-| **`n`** | Next Power | Cycle manually to the next power (turns off Auto Mode). |
-| **`b`** | Prev Power | Cycle manually to the previous power (turns off Auto Mode). |
-| **`c`** | Clear Screen | Clears all current trails, shockwaves, and particle buffers. |
-
----
-
-## 📁 Directory Structure
+## Project structure
 
 ```text
-hand_portal_pro/
-├── config/
-│   └── settings.yaml      # Custom radii, colors, camera options, & shockwaves
-├── gestures/
-│   └── gesture_engine.py  # Joint straightness heuristics & stable vote filters
-├── effects/
-│   ├── base.py            # Visual effect abstract lifecycle base
-│   ├── common.py          # Midpoint and adaptive radius calculations
-│   ├── particles.py       # NumPy-vectorized particle system
-│   └── [effect_files].py  # Specific shape/mesh draw calls
-├── render/
-│   └── compositor.py      # Downsampled glow blurs & shockwave remapping
-├── vision/
-│   └── hand_tracker.py    # MediaPipe hand tracking & EMA smoothing
-└── app.py                 # Main execution & control loop
+|-- app.py                    # Camera loop and controls
+|-- vision/hand_tracker.py    # Landmark tracking and smoothing
+|-- gestures/gesture_engine.py# Gesture classification and stabilization
+|-- effects/                  # Effect implementations and particles
+|-- render/compositor.py      # Glow and distortion compositing
+|-- utils/math2d.py           # Geometry helpers
+|-- tools/                    # Synthetic hands and demo renderer
+|-- tests/                    # Gesture and effect tests
+|-- config/settings.yaml      # Runtime settings
+`-- requirements.txt
 ```
+
+## Setup
+
+Requirements:
+
+- Python 3.10 or 3.11
+- A working webcam
+
+```powershell
+git clone https://github.com/haseebahmad60/magic-hand-portal.git
+cd magic-hand-portal
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python app.py
+```
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| `q` | Quit |
+| `d` | Toggle tracking and diagnostic overlay |
+| `r` | Start or stop MP4 recording |
+| `a` | Enable automatic gesture selection |
+| `m` | Switch to manual effect selection |
+| `n` / `b` | Select next or previous effect |
+| `c` | Clear active trails and particles |
+
+Recordings are written to a local `recordings/` directory, which is excluded from Git.
+
+## Tests and demo
+
+Both run without a webcam:
+
+```powershell
+pip install pytest pillow
+python -m pytest
+python -m tools.render_demo
+```
+
+## Concepts demonstrated
+
+- Real-time camera processing
+- Hand landmark geometry and gesture heuristics
+- Temporal smoothing and hysteresis
+- Modular effect lifecycles
+- Vectorized particle updates
+- Configuration-driven behavior
+
+## Limitations
+
+- Gesture recognition is heuristic and can vary with lighting, camera position, and hand orientation.
+- Performance depends on camera resolution and hardware.
+- Effects are rendered in 2D screen space and do not estimate scene depth.
+- The tests use synthetic hands, so they do not cover MediaPipe tracking or the camera loop.
