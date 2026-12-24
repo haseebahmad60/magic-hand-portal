@@ -1,6 +1,12 @@
 # Magic Hand Portal
 
+[![CI](https://github.com/haseebahmad60/magic-hand-portal/actions/workflows/ci.yml/badge.svg)](https://github.com/haseebahmad60/magic-hand-portal/actions/workflows/ci.yml)
+
 A real-time computer-vision playground that maps hand gestures to visual effects drawn over a webcam feed. The project uses MediaPipe for landmarks, OpenCV for rendering, NumPy for particle calculations, and YAML for configuration.
+
+![Five hand poses, each with its effect](docs/demo.gif)
+
+The demo runs the real gesture engine and effects on synthetic hands. In the app, the effects are drawn over your webcam feed.
 
 ## What it does
 
@@ -11,7 +17,8 @@ The application tracks one or two hands, smooths landmark movement, identifies a
 - Pointing gesture: lightning trail
 - Two raised fingers: frost shield
 - Flat-hand swipe: energy slash
-- Two open palms: forcefield or dimension gate
+- Two open palms: dimension gate
+- Any other two-hand pose: forcefield
 
 Automatic mode selects effects from gestures. Manual controls can lock and cycle the current effect.
 
@@ -33,6 +40,8 @@ Automatic mode selects effects from gestures. Manual controls can lock and cycle
 |-- effects/                  # Effect implementations and particles
 |-- render/compositor.py      # Glow and distortion compositing
 |-- utils/math2d.py           # Geometry helpers
+|-- tools/                    # Synthetic hands and demo renderer
+|-- tests/                    # Gesture and effect tests
 |-- config/settings.yaml      # Runtime settings
 `-- requirements.txt
 ```
@@ -67,6 +76,16 @@ python app.py
 
 Recordings are written to a local `recordings/` directory, which is excluded from Git.
 
+## Tests and demo
+
+Both run without a webcam:
+
+```powershell
+pip install pytest pillow
+python -m pytest
+python -m tools.render_demo
+```
+
 ## Concepts demonstrated
 
 - Real-time camera processing
@@ -81,4 +100,4 @@ Recordings are written to a local `recordings/` directory, which is excluded fro
 - Gesture recognition is heuristic and can vary with lighting, camera position, and hand orientation.
 - Performance depends on camera resolution and hardware.
 - Effects are rendered in 2D screen space and do not estimate scene depth.
-- The repository does not yet include automated tests or a recorded demo.
+- The tests use synthetic hands, so they do not cover MediaPipe tracking or the camera loop.
